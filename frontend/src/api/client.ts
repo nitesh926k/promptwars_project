@@ -11,35 +11,81 @@ import type {
   UploadedFileRecord,
 } from '../types'
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
+const rawEnvBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+
+export const API_BASE_URL = rawEnvBaseUrl || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
 
 export function resolveMediaUrl(path?: string | null): string | null {
   if (!path) return null
   if (path.startsWith('http://') || path.startsWith('https://')) return path
+  if (!API_BASE_URL) return path
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...init?.headers,
-    },
-  })
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`
-    try {
-      const errJson = await res.json()
-      detail = errJson.detail || JSON.stringify(errJson)
-    } catch {
-      detail = await res.text()
-    }
-    throw new Error(detail)
+function buildUrl(path: string): string {
+  if (!API_BASE_URL) {
+    throw new Error(
+      'Frontend API URL is not configured (VITE_API_BASE_URL is empty in production build). Set VITE_API_BASE_URL in Vercel and redeploy.'
+    )
   }
-  return res.json() as Promise<T>
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${API_BASE_URL}${normalizedPath}`
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = buildUrl(path)
+  const method = (init?.method || 'GET').toUpperCase()
+  const maxAttempts = method === 'GET' ? 3 : 1
+
+  let lastError: unknown = null
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(url, {
+        ...init,
+        headers: {
+          ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+          ...init?.headers,
+        },
+      })
+    } catch (err) {
+      lastError = err
+      if (attempt < maxAttempts) {
+        await sleep(attempt * 1500)
+        continue
+      }
+      const msg = err instanceof Error ? err.message : String(err)
+      throw new Error(
+        `Network/CORS error reaching ${url} (${msg}). If Render free tier is waking from sleep, wait ~30s and retry; otherwise verify VITE_API_BASE_URL (${API_BASE_URL}) and Render CORS.`
+      )
+    }
+
+    if (!res.ok) {
+      if (res.status >= 502 && res.status <= 504 && attempt < maxAttempts) {
+        await sleep(attempt * 1500)
+        continue
+      }
+      let detail = `HTTP ${res.status} (${res.statusText || 'Error'}) from ${url}`
+      try {
+        const errJson = await res.json()
+        detail = errJson.detail || JSON.stringify(errJson)
+      } catch {
+        const txt = await res.text()
+        if (txt) detail = `${detail}: ${txt.slice(0, 180)}`
+      }
+      throw new Error(detail)
+    }
+
+    return res.json() as Promise<T>
+  }
+
+  throw new Error(
+    `Request to ${url} failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`
+  )
 }
 
 export const api = {
@@ -82,7 +128,14 @@ export const api = {
   ): Promise<{ upload: UploadedFileRecord; disaster: DisasterRecord }> =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${API_BASE_URL}/uploads`)
+      let uploadUrl: string
+      try {
+        uploadUrl = buildUrl('/uploads')
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)))
+        return
+      }
+      xhr.open('POST', uploadUrl)
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) {
           onProgress(Math.round((ev.loaded / ev.total) * 100))
@@ -104,7 +157,12 @@ export const api = {
           }
         }
       }
-      xhr.onerror = () => reject(new Error('Network error while uploading file'))
+      xhr.onerror = () =>
+        reject(
+          new Error(
+            `Network/CORS error while uploading file to ${uploadUrl}. Check backend reachability and file size limits.`
+          )
+        )
       xhr.send(formData)
     }),
 
@@ -234,8 +292,12 @@ export const api = {
     ),
 
   getCsvExportUrl: (disasterId?: string) =>
-    `${API_BASE_URL}/reports/csv${disasterId ? `?disaster_id=${encodeURIComponent(disasterId)}` : ''}`,
+    API_BASE_URL
+      ? `${API_BASE_URL}/reports/csv${disasterId ? `?disaster_id=${encodeURIComponent(disasterId)}` : ''}`
+      : '#',
 
   getGeoJsonExportUrl: (disasterId?: string) =>
-    `${API_BASE_URL}/reports/geojson${disasterId ? `?disaster_id=${encodeURIComponent(disasterId)}` : ''}`,
+    API_BASE_URL
+      ? `${API_BASE_URL}/reports/geojson${disasterId ? `?disaster_id=${encodeURIComponent(disasterId)}` : ''}`
+      : '#',
 }

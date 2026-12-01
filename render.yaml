@@ -14,6 +14,6 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: CORS_ORIGINS
-        value: http://localhost:5173,http://127.0.0.1:5173
+        value: https://promptwars-project-coral.vercel.app,http://localhost:5173,http://127.0.0.1:5173
       - key: MAX_UPLOAD_SIZE_MB
         value: 100

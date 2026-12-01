@@ -44,8 +44,10 @@ export function App() {
       const dParam = targetId || undefined
       try {
         setGlobalError(null)
-        const [h, ov, dis, upl, loc, allDets, dmg, fac, runs, rPlans] = await Promise.all([
-          api.health(),
+        // Warm/verify backend first so Render cold starts do not trip concurrent requests
+        const h = await api.health()
+        setHealth(h)
+        const [ov, dis, upl, loc, allDets, dmg, fac, runs, rPlans] = await Promise.all([
           api.overview(dParam),
           api.listDisasters(),
           api.listUploads(dParam),
@@ -56,7 +58,6 @@ export function App() {
           api.listAgentRuns(dParam),
           api.listResponsePlans(dParam),
         ])
-        setHealth(h)
         setOverview(ov)
         setDisasters(dis)
         setUploads(upl)
@@ -143,8 +144,15 @@ export function App() {
       busyDemo={busyDemo}
     >
       {globalError && (
-        <div className="mb-4 rounded-xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs text-orange-200">
-          {globalError}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs text-orange-200">
+          <span className="min-w-0 flex-1 break-words">{globalError}</span>
+          <button
+            type="button"
+            onClick={() => refreshAll()}
+            className="shrink-0 rounded-md border border-orange-400/50 bg-orange-500/20 px-3 py-1.5 font-semibold text-orange-100 hover:bg-orange-500/30"
+          >
+            Retry Connection
+          </button>
         </div>
       )}
 

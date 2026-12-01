@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -86,7 +86,7 @@ app = FastAPI(
     description="SENTINEL AI — Agentic AI-Powered Disaster Assessment & Emergency Response System",
 )
 
-# Allow configured CORS origins + Vercel preview/production deployments if enabled
+# Allow configured CORS origins + Vercel preview/production deployments
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -95,6 +95,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return structured JSON on unhandled exceptions so CORS middleware attaches headers."""
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal server error ({type(exc).__name__}): {exc}"},
+    )
+
+
+@app.get("/")
+def root_info() -> dict[str, str]:
+    return {
+        "service": "SENTINEL | Disaster Intelligence API",
+        "status": "ok",
+        "health": "/health",
+        "docs": "/docs",
+    }
 
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/uploaded-files", StaticFiles(directory=str(UPLOAD_DIR)), name="uploaded-files")

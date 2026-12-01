@@ -24,13 +24,19 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-
 BACKEND_HOST = os.getenv("BACKEND_HOST", "127.0.0.1").strip()
 BACKEND_PORT = int(os.getenv("BACKEND_PORT", "8000"))
 
+DEFAULT_CORS_ORIGINS = (
+    "https://promptwars-project-coral.vercel.app,"
+    "http://localhost:5173,"
+    "http://127.0.0.1:5173"
+)
+
 CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-    ).split(",")
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
     if origin.strip()
 ]
+if "https://promptwars-project-coral.vercel.app" not in CORS_ORIGINS:
+    CORS_ORIGINS.append("https://promptwars-project-coral.vercel.app")
 
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "100"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024

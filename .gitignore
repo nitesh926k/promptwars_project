@@ -1,0 +1,38 @@
+# Environment variables & secrets
+.env
+backend/.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.venv/
+.venv/
+venv/
+env/
+
+# Uploaded private files, temporary videos, generated outputs, local DB
+backend/uploads/
+backend/outputs/
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/*.sqlite3
+
+# Model weights & caches
+*.pt
+*.onnx
+*.weights
+backend/models/*.pt
+backend/models/*.onnx
+.cache/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+*.log
+npm-debug.log*

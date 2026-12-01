@@ -1,0 +1,21 @@
+{
+  "name": "SENTINEL | Disaster Intelligence",
+  "short_name": "SENTINEL",
+  "description": "Agentic AI-Powered Disaster Assessment & Emergency Response System",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
